@@ -393,14 +393,14 @@ function Library:SetTheme(changes)
 	for inst, map in pairs(S.Themed) do
 		if inst.Parent == nil then
 			S.Themed[inst] = nil
-			continue
-		end
-		for prop, key in pairs(map) do
-			local value = self.Theme[key]
-			if value then
-				pcall(function()
-					inst[prop] = value
-				end)
+		else
+			for prop, key in pairs(map) do
+				local value = self.Theme[key]
+				if value then
+					pcall(function()
+						inst[prop] = value
+					end)
+				end
 			end
 		end
 	end
@@ -7374,9 +7374,9 @@ end
 local function clockText(seconds)
 	seconds = math.max(0, math.floor(seconds + 0.5))
 	if seconds >= 3600 then
-		return string.format("%d:%02d:%02d", seconds // 3600, (seconds % 3600) // 60, seconds % 60)
+		return string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor((seconds % 3600) / 60), seconds % 60)
 	end
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
 local function paint(inst, prop, value)
