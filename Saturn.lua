@@ -4176,6 +4176,7 @@ local Bar = S.create("Frame", {
 	S.padding(0, 8, 0, 8),
 	S.list(6, true, { VerticalAlignment = Enum.VerticalAlignment.Center }),
 })
+S.OrbitBar = Bar
 pcall(function()
 	Bar.BackgroundTransparency = 0.08
 end)
@@ -4569,7 +4570,8 @@ S.ScaledHud = S.ScaledHud or {}
 
 local Watermark = S.create("Frame", {
 	Name = "Watermark",
-	Position = UDim2.fromOffset(16, 14),
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 14),
 	Size = UDim2.fromOffset(0, 32),
 	AutomaticSize = Enum.AutomaticSize.X,
 	Visible = false,
@@ -4617,7 +4619,25 @@ local MarkUser = markText(Players.LocalPlayer and Players.LocalPlayer.DisplayNam
 local MarkFps = markText("0 fps", "SubText", nil, true)
 local MarkPing = markText("0 ms", "SubText", nil, true)
 local MarkPlayers = markText("", "SubText")
-S.draggable(Watermark, Watermark)
+-- docked under the orbit bar (follows it when it's dragged), or in its spot while it's hidden
+local MARK_GAP = 10
+function S.placeWatermark()
+	local bar = S.OrbitBar
+	if not bar then
+		return
+	end
+	local x, y = bar.Position.X, bar.Position.Y
+	if bar.Visible then
+		y = UDim.new(y.Scale, y.Offset + bar.AbsoluteSize.Y + MARK_GAP)
+	end
+	Watermark.Position = UDim2.new(x, y)
+end
+if S.OrbitBar then
+	for _, prop in ipairs({ "Visible", "Position", "AbsoluteSize" }) do
+		S.connect(S.OrbitBar:GetPropertyChangedSignal(prop), S.placeWatermark)
+	end
+end
+S.placeWatermark()
 local function paintMark(perf)
 	MarkFps.Text = perf.Fps .. " fps"
 	MarkPing.Text = perf.Ping .. " ms"
@@ -5578,8 +5598,8 @@ function Library:BuildSettingsTab(window, options, section)
 		S.saveMenu()
 	end)
 	self:SetKeybindList(keyList.Value)
-	local mark = Menu:AddToggle("Saturn_Watermark", { Text = "Watermark", Default = saved.watermark == true })
-	mark.NoConfig, mark.Orbit = true, false
+	local mark = Menu:AddToggle("Saturn_Watermark", { Text = "Watermark", Default = saved.watermark ~= false })
+	mark.Orbit = false
 	mark:OnChanged(function(v)
 		self:SetWatermark(v)
 		S.saveMenu()
