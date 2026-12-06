@@ -861,11 +861,71 @@ function S.executorName()
 	return ok and type(name) == "string" and name ~= "" and name or "Executor"
 end
 
+-- ── usage check-ins (Saturn Dashboard): the Discord ID Luarmor linked to the key (CreateWindow's Discord option),
+-- the game, the executor and the version, every 5 min while the menu is loaded. Nothing else is sent. ──
+S.USAGE_URL = "https://saturn-usage.saturnhub.workers.dev/ping"
+S.USAGE_EVERY = 300
+
+function S.trackUsage(options)
+	if S.UsageStarted or S.USAGE_URL == "" then
+		return
+	end
+	local req = request or http_request or (syn and syn.request) or (fluxus and fluxus.request)
+	if type(req) ~= "function" then
+		return
+	end
+	S.UsageStarted = true
+	local discord = options.Discord
+	if discord == nil then
+		discord = rawget(_G, "LRM_LinkedDiscordID")
+	end
+	local id = tostring(discord or ""):match("^%d+$")
+	if id and (#id < 15 or #id > 20) then
+		id = nil
+	end
+	-- (no Discord ID (run without Luarmor): a random id for this install instead, so it's counted once)
+	local install
+	if not id then
+		pcall(function()
+			if isfile("Saturn/install_id.txt") then
+				install = readfile("Saturn/install_id.txt"):match("^[%w%-]+$")
+			end
+			if not install then
+				install = HttpService:GenerateGUID(false)
+				S.ensureFolder("Saturn")
+				writefile("Saturn/install_id.txt", install)
+			end
+		end)
+		if not install then
+			return
+		end
+	end
+	local body = HttpService:JSONEncode({
+		d = id,
+		i = install,
+		g = tostring(game.GameId),
+		p = tostring(game.PlaceId),
+		e = S.executorName():sub(1, 32),
+		n = tostring(options.Subtitle or ""):sub(1, 40),
+		v = tostring(options.FooterRight or ""):sub(1, 12),
+		s = HttpService:GenerateGUID(false),
+	})
+	task.spawn(function()
+		while not Library.Unloaded do
+			pcall(req, { Url = S.USAGE_URL, Method = "POST", Headers = { ["Content-Type"] = "application/json" }, Body = body })
+			task.wait(S.USAGE_EVERY)
+		end
+	end)
+end
+
 function Library:CreateWindow(options)
 	options = options or {}
 	if S.Window then
 		return S.Window
 	end
+	task.defer(function()
+		pcall(S.trackUsage, options)
+	end)
 	if options.Folder then
 		self:SetFolder(options.Folder)
 	else
