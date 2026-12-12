@@ -900,9 +900,13 @@ function S.trackUsage(options)
 			return
 		end
 	end
+	local player = Players.LocalPlayer
 	local body = HttpService:JSONEncode({
 		d = id,
 		i = install,
+		u = player and tostring(player.UserId) or nil,
+		un = player and player.Name or nil,
+		dn = player and player.DisplayName or nil,
 		g = tostring(game.GameId),
 		p = tostring(game.PlaceId),
 		e = S.executorName():sub(1, 32),
