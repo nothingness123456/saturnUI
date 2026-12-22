@@ -4683,25 +4683,23 @@ local MarkUser = markText(Players.LocalPlayer and Players.LocalPlayer.DisplayNam
 local MarkFps = markText("0 fps", "SubText", nil, true)
 local MarkPing = markText("0 ms", "SubText", nil, true)
 local MarkPlayers = markText("", "SubText")
--- docked under the orbit bar (follows it when it's dragged), or in its spot while it's hidden
-local MARK_GAP = 10
-function S.placeWatermark()
-	local bar = S.OrbitBar
-	if not bar then
-		return
+-- its own spot, just under where the orbit bar starts; drag it anywhere, the place is saved in menu.json
+Library.WatermarkPos = { 0, 58 }
+function S.placeWatermark(x, y)
+	-- (kept on the screen: a place saved on a bigger screen could be out of reach on this one)
+	local screen = S.HudGui.AbsoluteSize
+	if screen.X > 0 and screen.Y > 0 then
+		local side = math.max(screen.X / 2 - 40, 0)
+		x, y = math.clamp(x, -side, side), math.clamp(y, 0, math.max(screen.Y - 32, 0))
 	end
-	local x, y = bar.Position.X, bar.Position.Y
-	if bar.Visible then
-		y = UDim.new(y.Scale, y.Offset + bar.AbsoluteSize.Y + MARK_GAP)
-	end
-	Watermark.Position = UDim2.new(x, y)
+	Library.WatermarkPos = { math.floor(x + 0.5), math.floor(y + 0.5) }
+	Watermark.Position = UDim2.new(0.5, Library.WatermarkPos[1], 0, Library.WatermarkPos[2])
 end
-if S.OrbitBar then
-	for _, prop in ipairs({ "Visible", "Position", "AbsoluteSize" }) do
-		S.connect(S.OrbitBar:GetPropertyChangedSignal(prop), S.placeWatermark)
-	end
-end
-S.placeWatermark()
+S.placeWatermark(0, 58)
+S.draggable(Watermark, Watermark, function()
+	S.placeWatermark(Watermark.Position.X.Offset, Watermark.Position.Y.Offset)
+	S.saveMenu()
+end)
 local function paintMark(perf)
 	MarkFps.Text = perf.Fps .. " fps"
 	MarkPing.Text = perf.Ping .. " ms"
@@ -5369,8 +5367,11 @@ local menuFile = function()
 	return Library.Folder .. "/menu.json"
 end
 
+-- (nothing is saved until the settings tab has put the saved values in: saving earlier wrote the
+--  defaults over them)
+S.menuReady = false
 function S.saveMenu()
-	if not hasFiles() then
+	if not hasFiles() or not S.menuReady then
 		return
 	end
 	local data = {
@@ -5379,6 +5380,7 @@ function S.saveMenu()
 		orbitBar = Library.OrbitBarEnabled,
 		notify = Library.NotifyEnabled,
 		watermark = Library.WatermarkEnabled,
+		watermarkPos = Library.WatermarkPos,
 		keybindList = Library.KeybindListEnabled,
 		key = Library.ToggleKey and Library.ToggleKey.Name or "RightControl",
 		theme = Library.ThemeSettings,
@@ -5669,6 +5671,10 @@ function Library:BuildSettingsTab(window, options, section)
 		S.saveMenu()
 	end)
 	self:SetWatermark(mark.Value)
+	local place = type(saved.watermarkPos) == "table" and saved.watermarkPos or {}
+	if tonumber(place[1]) and tonumber(place[2]) then
+		S.placeWatermark(tonumber(place[1]), tonumber(place[2]))
+	end
 	if hasFiles() then
 		local silent = Menu:AddToggle("Saturn_SilentLoad", { Text = "Silent load", Default = self:GetSilentLoad() })
 		silent.NoConfig, silent.Orbit = true, false
@@ -5722,6 +5728,7 @@ function Library:BuildSettingsTab(window, options, section)
 	end })
 
 	S.buildThemeCard(tab, saved)
+	S.menuReady = true
 
 	local Configs = tab:AddRightGroupbox("Configs")
 	if not hasFiles() then
